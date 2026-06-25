@@ -2395,16 +2395,39 @@ export default class Crunchy implements ServiceClass {
 						) {
 							console.info('Decryption Needed, attempting to decrypt');
 							if (this.cfg.bin.mp4decrypt || this.cfg.bin.shaka) {
-								let commandBaseVideo = `--show-progress --key ${encryptionKeysVideo?.[0].kid}:${encryptionKeysVideo?.[0].key} `;
-								let commandBaseAudio = `--show-progress --key ${encryptionKeysAudio?.[0].kid}:${encryptionKeysAudio?.[0].key} `;
-								let commandVideo = commandBaseVideo + `"${tempTsFile}.video.enc.m4s" "${tempTsFile}.video.m4s"`;
-								let commandAudio = commandBaseAudio + `"${tempTsFile}.audio.enc.m4s" "${tempTsFile}.audio.m4s"`;
+								let commandVideo: string;
+								let commandAudio: string;
 
 								if (this.cfg.bin.shaka) {
-									commandBaseVideo = ` --enable_raw_key_decryption ${encryptionKeysVideo?.map((kb) => '--keys key_id=' + kb.kid + ':key=' + kb.key).join(' ')}`;
-									commandBaseAudio = ` --enable_raw_key_decryption ${encryptionKeysAudio?.map((kb) => '--keys key_id=' + kb.kid + ':key=' + kb.key).join(' ')}`;
+									const shakaKeysVideo = encryptionKeysVideo?.map((kb, i) => {
+										const cleanKid = kb.kid.replace(/[^a-fA-F0-9]/g, '');
+										const cleanKey = kb.key.replace(/[^a-fA-F0-9]/g, '');
+										return `label=${i}:key_id=${cleanKid}:key=${cleanKey}`;
+									}).join(',');
+									const commandBaseVideo = ` --enable_raw_key_decryption --keys ${shakaKeysVideo}`;
 									commandVideo = `input="${tempTsFile}.video.enc.m4s",stream=video,output="${tempTsFile}.video.m4s"` + commandBaseVideo;
+
+									const shakaKeysAudio = encryptionKeysAudio?.map((kb, i) => {
+										const cleanKid = kb.kid.replace(/[^a-fA-F0-9]/g, '');
+										const cleanKey = kb.key.replace(/[^a-fA-F0-9]/g, '');
+										return `label=${i}:key_id=${cleanKid}:key=${cleanKey}`;
+									}).join(',');
+									const commandBaseAudio = ` --enable_raw_key_decryption --keys ${shakaKeysAudio}`;
 									commandAudio = `input="${tempTsFile}.audio.enc.m4s",stream=audio,output="${tempTsFile}.audio.m4s"` + commandBaseAudio;
+								} else {
+									const commandBaseVideo = `--show-progress ${encryptionKeysVideo?.map((kb) => {
+										const cleanKid = kb.kid.replace(/[^a-fA-F0-9]/g, '');
+										const cleanKey = kb.key.replace(/[^a-fA-F0-9]/g, '');
+										return `--key ${cleanKid}:${cleanKey}`;
+									}).join(' ')} `;
+									commandVideo = commandBaseVideo + `"${tempTsFile}.video.enc.m4s" "${tempTsFile}.video.m4s"`;
+
+									const commandBaseAudio = `--show-progress ${encryptionKeysAudio?.map((kb) => {
+										const cleanKid = kb.kid.replace(/[^a-fA-F0-9]/g, '');
+										const cleanKey = kb.key.replace(/[^a-fA-F0-9]/g, '');
+										return `--key ${cleanKid}:${cleanKey}`;
+									}).join(' ')} `;
+									commandAudio = commandBaseAudio + `"${tempTsFile}.audio.enc.m4s" "${tempTsFile}.audio.m4s"`;
 								}
 
 								if (videoDownloaded) {
